@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'gps_security_service.dart';
+import 'home_screen.dart';
+import 'session_guard.dart';
 
 // ─── Paleta de colores ───────────────────────────────────────────────────────
 class _AppColors {
@@ -32,7 +35,23 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      // El builder envuelve TODAS las pantallas de la app con el guard de Fake GPS
+      builder: (context, child) {
+        return FakeGpsGuard(child: child ?? const SizedBox.shrink());
+      },
+      initialRoute: '/login',
+      routes: {
+        '/login': (context) => const LoginScreen(),
+        '/home': (context) => SessionGuard(
+              inactivityDuration: const Duration(seconds: 10),
+              onSessionTimeout: () {
+                // Asegurar que navegamos a login al expirar sesión
+                Navigator.of(context, rootNavigator: true)
+                    .pushReplacementNamed('/login');
+              },
+              child: const HomeScreen(),
+            ),
+      },
     );
   }
 }
@@ -78,23 +97,7 @@ class _LoginScreenState extends State<LoginScreen>
     await Future.delayed(const Duration(milliseconds: 1500));
     if (mounted) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _AppColors.surfaceCard,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          content: const Row(
-            children: [
-              Icon(Icons.check_circle_outline, color: _AppColors.gold, size: 18),
-              SizedBox(width: 10),
-              Text(
-                'Autenticación exitosa',
-                style: TextStyle(color: _AppColors.textPrimary, fontSize: 14),
-              ),
-            ],
-          ),
-        ),
-      );
+      Navigator.of(context).pushReplacementNamed('/home');
     }
   }
 
@@ -112,10 +115,7 @@ class _LoginScreenState extends State<LoginScreen>
       backgroundColor: _AppColors.background,
       body: Stack(
         children: [
-          // ── Fondo decorativo ──
           _BackgroundDecoration(),
-
-          // ── Contenido principal ──
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -129,11 +129,8 @@ class _LoginScreenState extends State<LoginScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // ── Logo / encabezado ──
                         _Header(),
                         const SizedBox(height: 40),
-
-                        // ── Card del formulario ──
                         _FormCard(
                           userController:     _userController,
                           passwordController: _passwordController,
@@ -144,12 +141,8 @@ class _LoginScreenState extends State<LoginScreen>
                           onLogin: _handleLogin,
                         ),
                         const SizedBox(height: 24),
-
-                        // ── Bloque de credenciales demo ──
                         _DemoCredentials(),
                         const SizedBox(height: 20),
-
-                        // ── Nota de seguridad ──
                         _SecurityNote(),
                       ],
                     ),
@@ -164,7 +157,6 @@ class _LoginScreenState extends State<LoginScreen>
   }
 }
 
-// ─── Fondo decorativo ─────────────────────────────────────────────────────────
 class _BackgroundDecoration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -226,7 +218,6 @@ class _BackgroundDecoration extends StatelessWidget {
   }
 }
 
-// ─── Encabezado ───────────────────────────────────────────────────────────────
 class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -298,7 +289,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-// ─── Card del formulario ──────────────────────────────────────────────────────
 class _FormCard extends StatelessWidget {
   final TextEditingController userController;
   final TextEditingController passwordController;
