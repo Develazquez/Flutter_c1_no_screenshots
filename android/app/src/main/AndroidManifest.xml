@@ -3,6 +3,7 @@
     <!-- Permisos de ubicación requeridos para detectar Fake GPS -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:label="c1_practica_movil_fuga_informacion"

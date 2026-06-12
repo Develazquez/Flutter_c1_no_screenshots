@@ -27,7 +27,7 @@ class HomeScreen extends StatelessWidget {
             const Icon(
               Icons.shield_rounded,
               size: 80,
-              color: Color(0xFFCBA135), // _AppColors.gold
+              color: Color(0xFFCBA135), 
             ),
             const SizedBox(height: 24),
             const Text(
@@ -68,7 +68,20 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-            )
+            ),
+            const SizedBox(height: 32),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.security),
+              label: const Text('Administrar Datos Sensibles'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFCBA135),
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
+              onPressed: () {
+                Navigator.of(context).pushNamed('/sensitive_data');
+              },
+            ),
           ],
         ),
       ),

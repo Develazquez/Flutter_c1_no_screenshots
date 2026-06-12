@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
 import 'gps_security_service.dart';
 import 'home_screen.dart';
 import 'session_guard.dart';
+import 'secure_storage_service.dart';
+import 'sensitive_data_screen.dart';
 
 // ─── Paleta de colores ───────────────────────────────────────────────────────
 class _AppColors {
@@ -35,7 +38,6 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      // El builder envuelve TODAS las pantallas de la app con el guard de Fake GPS
       builder: (context, child) {
         return FakeGpsGuard(child: child ?? const SizedBox.shrink());
       },
@@ -43,14 +45,14 @@ class MyApp extends StatelessWidget {
       routes: {
         '/login': (context) => const LoginScreen(),
         '/home': (context) => SessionGuard(
-              inactivityDuration: const Duration(seconds: 10),
+              inactivityDuration: const Duration(minutes: 10),
               onSessionTimeout: () {
-                // Asegurar que navegamos a login al expirar sesión
                 Navigator.of(context, rootNavigator: true)
                     .pushReplacementNamed('/login');
               },
               child: const HomeScreen(),
             ),
+        '/sensitive_data': (context) => const SensitiveDataScreen(),
       },
     );
   }
@@ -75,9 +77,14 @@ class _LoginScreenState extends State<LoginScreen>
   late final Animation<double>   _fadeAnim;
   late final Animation<Offset>   _slideAnim;
 
+  final LocalAuthentication auth = LocalAuthentication();
+  bool _canCheckBiometrics = false;
+  bool _hasSavedBiometricKey = false;
+
   @override
   void initState() {
     super.initState();
+    _checkBiometrics();
 
     _animCtrl = AnimationController(
       vsync: this,
@@ -92,9 +99,38 @@ class _LoginScreenState extends State<LoginScreen>
     _animCtrl.forward();
   }
 
+  Future<void> _checkBiometrics() async {
+    final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    final hasKey = await SecureStorageService.hasBiometricKey();
+    if (mounted) {
+      setState(() {
+        _canCheckBiometrics = canCheck;
+        _hasSavedBiometricKey = hasKey;
+      });
+    }
+  }
+
+  Future<void> _handleBiometricLogin() async {
+    try {
+      final authenticated = await auth.authenticate(
+        localizedReason: 'Inicia sesión con tu huella para acceder a los datos',
+        persistAcrossBackgrounding: true,
+        biometricOnly: true,
+      );
+      if (authenticated && mounted) {
+        Navigator.of(context).pushReplacementNamed('/home');
+      }
+    } catch (e) {
+      debugPrint('Error biométrico: $e');
+    }
+  }
+
   Future<void> _handleLogin() async {
     setState(() => _isLoading = true);
     await Future.delayed(const Duration(milliseconds: 1500));
+    
+    await SecureStorageService.saveBiometricKey('generated_key_${DateTime.now().millisecondsSinceEpoch}');
+
     if (mounted) {
       setState(() => _isLoading = false);
       Navigator.of(context).pushReplacementNamed('/home');
@@ -136,9 +172,11 @@ class _LoginScreenState extends State<LoginScreen>
                           passwordController: _passwordController,
                           obscurePassword:    _obscurePassword,
                           isLoading:          _isLoading,
+                          canUseBiometrics:   _canCheckBiometrics && _hasSavedBiometricKey,
                           onTogglePassword: () =>
                               setState(() => _obscurePassword = !_obscurePassword),
                           onLogin: _handleLogin,
+                          onBiometricLogin: _handleBiometricLogin,
                         ),
                         const SizedBox(height: 24),
                         _DemoCredentials(),
@@ -294,16 +332,20 @@ class _FormCard extends StatelessWidget {
   final TextEditingController passwordController;
   final bool obscurePassword;
   final bool isLoading;
+  final bool canUseBiometrics;
   final VoidCallback onTogglePassword;
   final VoidCallback onLogin;
+  final VoidCallback onBiometricLogin;
 
   const _FormCard({
     required this.userController,
     required this.passwordController,
     required this.obscurePassword,
     required this.isLoading,
+    required this.canUseBiometrics,
     required this.onTogglePassword,
     required this.onLogin,
+    required this.onBiometricLogin,
   });
 
   @override
@@ -365,6 +407,21 @@ class _FormCard extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _LoginButton(isLoading: isLoading, onPressed: onLogin),
+          if (canUseBiometrics) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: isLoading ? null : onBiometricLogin,
+              icon: const Icon(Icons.fingerprint, size: 28),
+              label: const Text('Iniciar con Huella', style: TextStyle(fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _AppColors.surface,
+                foregroundColor: _AppColors.gold,
+                side: const BorderSide(color: _AppColors.gold, width: 1.5),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
         ],
       ),
     );
