@@ -5,6 +5,7 @@ import 'home_screen.dart';
 import 'session_guard.dart';
 import 'secure_storage_service.dart';
 import 'sensitive_data_screen.dart';
+import 'usb_debug_guard.dart';
 
 // ─── Paleta de colores ───────────────────────────────────────────────────────
 class _AppColors {
@@ -39,7 +40,8 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
       ),
       builder: (context, child) {
-        return FakeGpsGuard(child: child ?? const SizedBox.shrink());
+        final content = FakeGpsGuard(child: child ?? const SizedBox.shrink());
+        return UsbDebugGuard(child: content);
       },
       initialRoute: '/login',
       routes: {
